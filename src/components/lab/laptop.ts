@@ -145,3 +145,22 @@ export function keyTravel(depth: number, velocity: number, target: number, dt: n
 		? { depth: target, velocity: 0 }
 		: { depth: next, velocity: speed };
 }
+
+export function secretScene(input: string) {
+	switch (input.trim().toLowerCase()) {
+		case 'gece':
+		case 'night': {
+			return 'night';
+		}
+		case 'kar':
+		case 'snow': {
+			return 'snow';
+		}
+		case 'ufo': {
+			return 'ufo';
+		}
+		default: {
+			return;
+		}
+	}
+}

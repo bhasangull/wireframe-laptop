@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keys, keyTravel, linesFor, project, shell } from '../src/components/lab/laptop.ts';
+import {
+	keys,
+	keyTravel,
+	linesFor,
+	project,
+	secretScene,
+	shell,
+} from '../src/components/lab/laptop.ts';
 test('78 individual keys fit inside the keyboard tray', () => {
 	assert.equal(new Set(keys.map((k) => k.code)).size, 78);
 	for (const [i, k] of keys.entries()) {
@@ -49,4 +56,17 @@ test('keys bottom out quickly and settle after a small rebound across refresh ra
 		assert.ok(minimum < 0 && minimum > -0.05);
 		assert.deepEqual(state, { depth: 0, velocity: 0 });
 	}
+});
+
+test('secret commands match whole words in both languages', () => {
+	for (const [word, scene] of [
+		['GECE', 'night'],
+		['Night', 'night'],
+		[' kar ', 'snow'],
+		['snow', 'snow'],
+		['UFO', 'ufo'],
+	])
+		assert.equal(secretScene(word), scene);
+	for (const word of ['geceler', 'good night', 'kar tanesi', 'ufolar', ''])
+		assert.equal(secretScene(word), undefined);
 });
