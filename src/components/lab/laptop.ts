@@ -146,10 +146,8 @@ export function keyTravel(depth: number, velocity: number, target: number, dt: n
 		: { depth: next, velocity: speed };
 }
 
-export const commands = ['npm run dev', 'git log', '404'] as const;
+export const commands = ['npm run dev', 'git log', 'clear'] as const;
 export function terminalCommand(input: string) {
 	const line = input.trim().toLowerCase().replaceAll(/\s+/g, ' ');
-	if (!line || line === 'help' || line === '?') return 'help';
-	if (line === 'hello world' || line === 'hello, world!') return 'npm run dev';
-	return line === 'clear' ? 'clear' : commands.find((command) => command === line);
+	return line === 'help' ? 'help' : commands.find((command) => command === line);
 }

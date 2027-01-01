@@ -57,7 +57,13 @@
 	let muted = $state(false);
 	let message = $state('');
 	let scene = $state<ReturnType<typeof terminalCommand>>();
-	const lines = $derived(linesFor(message));
+	const lines = $derived(
+		linesFor(
+			(scene === 'help' ? '$ help\n' + commands.join('\n') + '\n' : '') +
+				'$ ' +
+				message.replaceAll('\n', '\n$ '),
+		),
+	);
 	let isCaps = false,
 		isShift = false;
 	let drag:
@@ -186,7 +192,7 @@
 				break;
 			}
 			case 'Backspace': {
-				scene = undefined;
+				if (scene !== 'help') scene = undefined;
 				message = [...message].slice(0, -1).join('');
 				break;
 			}
@@ -206,7 +212,7 @@
 					const char =
 						code === 'Enter' ? '\n' : code === 'Space' ? ' ' : code === 'Tab' ? '  ' : printable;
 					if (char) {
-						scene = undefined;
+						if (scene !== 'help') scene = undefined;
 						message = (message + (letter || isCaps !== isShift ? char : char.toLowerCase())).slice(
 							-320,
 						);
@@ -234,12 +240,6 @@
 		if (autoplay || e.button !== 0 || !e.isPrimary) return;
 		stage.focus({ preventScroll: true });
 		lastAction = performance.now();
-		const command = (e.target as Element).closest<SVGElement>('[data-command]')?.dataset.command;
-		if (command) {
-			message = command;
-			type('Enter');
-			return;
-		}
 		const index = targetIndex(e);
 		if (index >= 0) {
 			pressed = { id: e.pointerId, index };
@@ -428,96 +428,64 @@
 					<circle cx="240" cy="8.5" r="2.1" class="edge" />
 					<rect x="16" y="17" width="448" height="274" rx="10" class="display" />
 					<g clip-path={'url(#' + id + 'screen)'} stroke="none">
-						{#if scene}
+						{#if scene && scene !== 'help'}
 							<g class="terminal" fill="var(--fg)" font-size="21">
 								<text x="40" y="57" fill="var(--sun)">$ {scene}</text>
-								{#if scene === 'help'}
-									{#each commands as cmd, i (cmd)}
-										<g
-											class="command-row cursor-pointer"
-											data-command={cmd}
-											transform={'translate(39 ' + (78 + i * 65) + ')'}
-										>
-											<rect width="402" height="54" rx="9" />
-											<text x="15" y="35" font-size="23">{cmd}</text>
-											<text x="359" y="35" fill="var(--line)">↵</text>
+								{#if scene === 'git log'}
+									<path
+										d="M57 97V242M57 97Q57 121 82 127V210Q82 225 57 241"
+										fill="none"
+										stroke="var(--line)"
+										stroke-width="3"
+									/>
+									{#each ['merge: it works', 'fix: one last bug', 'fix: one last bug', 'init: just a quick demo'] as line, i (i)}
+										<g class="reveal" style:animation-delay={i * 0.14 + 's'}>
+											<circle
+												cx={i === 1 || i === 2 ? 82 : 57}
+												cy={97 + i * 48}
+												r="8"
+												fill={i === 1 || i === 2 ? 'var(--sun)' : 'var(--fg)'}
+											/>
+											<text x="110" y={104 + i * 48}>{line}</text>
 										</g>
 									{/each}
-								{:else}
-									<g class="shortcut cursor-pointer" data-command="help">
-										<rect x="332" y="24" width="119" height="48" fill="transparent" />
-										<text x="350" y="56">help ↵</text>
-									</g>
-									{#if scene === 'git log'}
-										<path
-											d="M57 97V242M57 97Q57 121 82 127V210Q82 225 57 241"
-											fill="none"
-											stroke="var(--line)"
-											stroke-width="3"
-										/>
-										{#each ['merge: it works', 'fix: one last bug', 'fix: one last bug', 'init: just a quick demo'] as line, i (i)}
-											<g class="reveal" style:animation-delay={i * 0.14 + 's'}>
-												<circle
-													cx={i === 1 || i === 2 ? 82 : 57}
-													cy={97 + i * 48}
-													r="8"
-													fill={i === 1 || i === 2 ? 'var(--sun)' : 'var(--fg)'}
-												/>
-												<text x="110" y={104 + i * 48}>{line}</text>
-											</g>
-										{/each}
-									{:else if scene === 'npm run dev'}
+								{:else if scene === 'npm run dev'}
+									<rect
+										x="55"
+										y="158"
+										width="370"
+										height="5"
+										rx="2"
+										class="progress"
+										fill="var(--sun)"
+									/>
+									<g class="reveal" style:animation-delay=".84s">
 										<rect
-											x="55"
-											y="158"
-											width="370"
-											height="5"
-											rx="2"
-											class="progress"
-											fill="var(--sun)"
+											x="41"
+											y="77"
+											width="398"
+											height="184"
+											rx="12"
+											fill="var(--metal)"
+											stroke="var(--fine)"
 										/>
-										<g class="reveal" style:animation-delay=".84s">
-											<rect
-												x="41"
-												y="77"
-												width="398"
-												height="184"
-												rx="12"
-												fill="var(--metal)"
-												stroke="var(--fine)"
-											/>
-											<path d="M41 119H439" stroke="var(--fine)" />
-											{#each ['#ee7768', '#e7b55b', '#72bf91'] as tint, i (tint)}<circle
-													cx={61 + i * 16}
-													cy="98"
-													r="5"
-													fill={tint}
-												/>{/each}
-											<text x="143" y="104" font-size="17" fill="var(--line)">localhost:4321</text>
-											<text x="240" y="199" text-anchor="middle" font-size="34">Hello, World!</text>
-											<path class="caret" d="M382 205h19v4h-19Z" fill="var(--sun)" />
-										</g>
-									{:else}
-										<g text-anchor="middle">
-											<text x="240" y="184" font-size="122" font-weight="700">404</text>
-											<path d="M90 130H390V141H90Z" fill="var(--sky)" />
-											<path
-												class="glitch"
-												d="M138 130h26v11h-26zM187 130h18v11h-18zM275 130h18v11h-18zM318 130h26v11h-26z"
-												fill="var(--sun)"
-											/>
-											<text x="240" y="236">/motivation not found</text>
-										</g>
-									{/if}
+										<path d="M41 119H439" stroke="var(--fine)" />
+										{#each ['#ee7768', '#e7b55b', '#72bf91'] as tint, i (tint)}<circle
+												cx={61 + i * 16}
+												cy="98"
+												r="5"
+												fill={tint}
+											/>{/each}
+										<text x="143" y="104" font-size="17" fill="var(--line)">localhost:4321</text>
+										<text x="240" y="199" text-anchor="middle" font-size="34">Hello, World!</text>
+										<path class="caret" d="M382 205h19v4h-19Z" fill="var(--sun)" />
+									</g>
 								{/if}
 							</g>
-						{:else if message}
+						{:else if message || scene === 'help'}
 							<g class="terminal">
 								<text x="41" y="52" font-size="19" fill="var(--sun)">~/lab</text>
-								<g class="shortcut cursor-pointer" data-command="help">
-									<rect x="332" y="24" width="119" height="48" fill="transparent" />
-									<text x="350" y="52" font-size="20">help ↵</text>
-								</g>
+
 								{#each lines as line, i (i)}<text
 										x="41"
 										y={93 + i * 32}
@@ -791,18 +759,6 @@
 		}
 	}
 
-	.shortcut text {
-		fill: var(--line);
-	}
-	.shortcut:hover text {
-		fill: var(--sun);
-	}
-	.command-row rect {
-		fill: var(--metal);
-	}
-	.command-row:hover rect {
-		fill: var(--far);
-	}
 	.reveal {
 		animation: reveal 0.38s ease-out backwards;
 	}
@@ -810,25 +766,6 @@
 		from {
 			opacity: 0;
 			transform: translateY(7px);
-		}
-	}
-	.glitch {
-		animation: glitch 3.4s steps(1) infinite;
-	}
-	@keyframes glitch {
-		0%,
-		7%,
-		61%,
-		66% {
-			transform: translateX(0);
-		}
-		3%,
-		63% {
-			transform: translateX(-7px);
-		}
-		5%,
-		65% {
-			transform: translateX(6px);
 		}
 	}
 	.progress {
