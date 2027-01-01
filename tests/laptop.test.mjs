@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { keys, linesFor, project, shell } from '../src/components/lab/laptop.ts';
+test('78 individual keys fit inside the keyboard tray', () => {
+	assert.equal(new Set(keys.map((k) => k.code)).size, 78);
+	for (const [i, k] of keys.entries()) {
+		assert.ok(k.x >= 25 && k.x + k.w <= 455 && k.y + k.h <= 192);
+		const prev = keys[i - 1];
+		if (prev?.y === k.y) assert.ok(prev.x + prev.w < k.x);
+	}
+});
+test('deck and screen remain in frame and share the hinge axis', () => {
+	for (let yaw = -54; yaw <= 54; yaw += 3) {
+		for (let angle = 0; angle <= 115; angle += 5) {
+			const { deck, lid, front, down } = project(yaw, angle);
+			if (angle === 0) assert.equal(front, false);
+			if (angle >= 90) assert.equal(front, true);
+			assert.ok(Math.abs(lid[4] + 312 * lid[2] - deck[4]) < 0.001);
+			assert.ok(Math.abs(lid[5] + 312 * lid[3] - deck[5]) <= 5.001);
+			for (const [a, b, c, d, e, f] of [deck, lid]) {
+				for (const x of [0, 480])
+					for (const y of [0, 312]) {
+						const px = x * a + y * c + e,
+							py = x * b + y * d + f;
+						assert.ok(px >= 0 && px <= 680 && py >= 0 && py <= 634);
+					}
+			}
+			assert.doesNotMatch(shell(480, 312, 20, ...down), /NaN|Infinity/);
+		}
+	}
+});
+test('display wraps and keeps the last six lines', () => {
+	assert.deepEqual(linesFor('ğ'.repeat(26) + 'ü'), ['ğ'.repeat(26), 'ü']);
+	assert.deepEqual(linesFor('0\n1\n2\n3\n4\n5\n6'), ['1', '2', '3', '4', '5', '6']);
+	assert.deepEqual(linesFor(''), ['']);
+});

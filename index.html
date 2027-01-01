@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wireframe Laptop</title>
+<style>
+:root{--bg:#f8f8f7;--fg:#292827;--surface:#fff;--border:#dedddb}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1b1a;--fg:#f5f5f4;--surface:#252422;--border:#373533}}
+body{margin:0;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;background:var(--bg);font-family:system-ui,sans-serif}
+#app{margin:20px;position:relative;padding:20px 0;--muted:var(--fg);color:var(--fg)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+*{box-sizing:border-box}button,.cursor-pointer{cursor:pointer}.cursor-grab{cursor:grab}
+</style>
+</head>
+<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
+</html>
