@@ -146,21 +146,10 @@ export function keyTravel(depth: number, velocity: number, target: number, dt: n
 		: { depth: next, velocity: speed };
 }
 
-export function secretScene(input: string) {
-	switch (input.trim().toLowerCase()) {
-		case 'gece':
-		case 'night': {
-			return 'night';
-		}
-		case 'kar':
-		case 'snow': {
-			return 'snow';
-		}
-		case 'ufo': {
-			return 'ufo';
-		}
-		default: {
-			return;
-		}
-	}
+export const commands = ['npm run dev', 'git log', '404'] as const;
+export function terminalCommand(input: string) {
+	const line = input.trim().toLowerCase().replaceAll(/\s+/g, ' ');
+	if (!line || line === 'help' || line === '?') return 'help';
+	if (line === 'hello world' || line === 'hello, world!') return 'npm run dev';
+	return line === 'clear' ? 'clear' : commands.find((command) => command === line);
 }

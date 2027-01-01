@@ -5,8 +5,8 @@ import {
 	keyTravel,
 	linesFor,
 	project,
-	secretScene,
 	shell,
+	terminalCommand,
 } from '../src/components/lab/laptop.ts';
 test('78 individual keys fit inside the keyboard tray', () => {
 	assert.equal(new Set(keys.map((k) => k.code)).size, 78);
@@ -58,15 +58,12 @@ test('keys bottom out quickly and settle after a small rebound across refresh ra
 	}
 });
 
-test('secret commands match whole words in both languages', () => {
-	for (const [word, scene] of [
-		['GECE', 'night'],
-		['Night', 'night'],
-		[' kar ', 'snow'],
-		['snow', 'snow'],
-		['UFO', 'ufo'],
-	])
-		assert.equal(secretScene(word), scene);
-	for (const word of ['geceler', 'good night', 'kar tanesi', 'ufolar', ''])
-		assert.equal(secretScene(word), undefined);
+test('terminal offers hints and recognizes only complete demo commands', () => {
+	for (const input of ['', '?', 'help']) assert.equal(terminalCommand(input), 'help');
+	for (const input of ['git log', 'npm run dev', '404', 'clear'])
+		assert.equal(terminalCommand(input), input);
+	assert.equal(terminalCommand('  Git   LOG '), 'git log');
+	assert.equal(terminalCommand('Hello, World!'), 'npm run dev');
+	for (const word of ['gece', 'kar', 'ufo', '404 page', 'npm run dev && exit', 'git log -p'])
+		assert.equal(terminalCommand(word), undefined);
 });

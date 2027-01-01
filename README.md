@@ -5,6 +5,7 @@ A folding SVG laptop built with Svelte. Each key moves independently. A held key
 ## Controls
 
 - Tap a key or focus the laptop with Tab and start typing. Text stays in memory on the page.
+- Press Enter on an empty line to explore the simulated terminal. Tap any command to run its animation. No system commands are executed.
 - Press Esc to clear the display and return to the landscape.
 - Click the lid to toggle it or drag it vertically to adjust the angle.
 - Drag the trackpad horizontally to rotate the laptop. Click it to reset the view.

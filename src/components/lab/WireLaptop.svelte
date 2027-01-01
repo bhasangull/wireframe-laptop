@@ -2,7 +2,16 @@
 	import { onMount } from 'svelte';
 	import { prefersReducedMotion, Spring } from 'svelte/motion';
 	import { iconSound } from './icon-sound';
-	import { keys, keyTravel, linesFor, matrix, project, secretScene, shell } from './laptop';
+	import {
+		commands,
+		keys,
+		keyTravel,
+		linesFor,
+		matrix,
+		project,
+		shell,
+		terminalCommand,
+	} from './laptop';
 	let {
 		locale,
 		autoplay = false,
@@ -47,8 +56,7 @@
 	let stage: HTMLDivElement;
 	let muted = $state(false);
 	let message = $state('');
-	let scene = $state<ReturnType<typeof secretScene>>();
-	const isNight = $derived(scene === 'night' || scene === 'ufo');
+	let scene = $state<ReturnType<typeof terminalCommand>>();
 	const lines = $derived(linesFor(message));
 	let isCaps = false,
 		isShift = false;
@@ -94,6 +102,7 @@
 		const isIdle =
 			!reduced &&
 			!message &&
+			!scene &&
 			!pressed &&
 			!drag &&
 			hover < 0 &&
@@ -161,10 +170,10 @@
 			strike(index);
 			if (!muted) sound.play();
 		}
-		if (code === 'Enter' && message) {
-			const secret = secretScene(message.split('\n').at(-1) ?? '');
+		if (code === 'Enter') {
+			const secret = terminalCommand(message.split('\n').at(-1) ?? '');
 			if (secret) {
-				scene = secret;
+				scene = secret === 'clear' ? undefined : secret;
 				message = '';
 				isShift = false;
 				return;
@@ -177,6 +186,7 @@
 				break;
 			}
 			case 'Backspace': {
+				scene = undefined;
 				message = [...message].slice(0, -1).join('');
 				break;
 			}
@@ -224,6 +234,12 @@
 		if (autoplay || e.button !== 0 || !e.isPrimary) return;
 		stage.focus({ preventScroll: true });
 		lastAction = performance.now();
+		const command = (e.target as Element).closest<SVGElement>('[data-command]')?.dataset.command;
+		if (command) {
+			message = command;
+			type('Enter');
+			return;
+		}
 		const index = targetIndex(e);
 		if (index >= 0) {
 			pressed = { id: e.pointerId, index };
@@ -412,9 +428,96 @@
 					<circle cx="240" cy="8.5" r="2.1" class="edge" />
 					<rect x="16" y="17" width="448" height="274" rx="10" class="display" />
 					<g clip-path={'url(#' + id + 'screen)'} stroke="none">
-						{#if message}
+						{#if scene}
+							<g class="terminal" fill="var(--fg)" font-size="21">
+								<text x="40" y="57" fill="var(--sun)">$ {scene}</text>
+								{#if scene === 'help'}
+									{#each commands as cmd, i (cmd)}
+										<g
+											class="command-row cursor-pointer"
+											data-command={cmd}
+											transform={'translate(39 ' + (78 + i * 65) + ')'}
+										>
+											<rect width="402" height="54" rx="9" />
+											<text x="15" y="35" font-size="23">{cmd}</text>
+											<text x="359" y="35" fill="var(--line)">↵</text>
+										</g>
+									{/each}
+								{:else}
+									<g class="shortcut cursor-pointer" data-command="help">
+										<rect x="332" y="24" width="119" height="48" fill="transparent" />
+										<text x="350" y="56">help ↵</text>
+									</g>
+									{#if scene === 'git log'}
+										<path
+											d="M57 97V242M57 97Q57 121 82 127V210Q82 225 57 241"
+											fill="none"
+											stroke="var(--line)"
+											stroke-width="3"
+										/>
+										{#each ['merge: it works', 'fix: one last bug', 'fix: one last bug', 'init: just a quick demo'] as line, i (i)}
+											<g class="reveal" style:animation-delay={i * 0.14 + 's'}>
+												<circle
+													cx={i === 1 || i === 2 ? 82 : 57}
+													cy={97 + i * 48}
+													r="8"
+													fill={i === 1 || i === 2 ? 'var(--sun)' : 'var(--fg)'}
+												/>
+												<text x="110" y={104 + i * 48}>{line}</text>
+											</g>
+										{/each}
+									{:else if scene === 'npm run dev'}
+										<rect
+											x="55"
+											y="158"
+											width="370"
+											height="5"
+											rx="2"
+											class="progress"
+											fill="var(--sun)"
+										/>
+										<g class="reveal" style:animation-delay=".84s">
+											<rect
+												x="41"
+												y="77"
+												width="398"
+												height="184"
+												rx="12"
+												fill="var(--metal)"
+												stroke="var(--fine)"
+											/>
+											<path d="M41 119H439" stroke="var(--fine)" />
+											{#each ['#ee7768', '#e7b55b', '#72bf91'] as tint, i (tint)}<circle
+													cx={61 + i * 16}
+													cy="98"
+													r="5"
+													fill={tint}
+												/>{/each}
+											<text x="143" y="104" font-size="17" fill="var(--line)">localhost:4321</text>
+											<text x="240" y="199" text-anchor="middle" font-size="34">Hello, World!</text>
+											<path class="caret" d="M382 205h19v4h-19Z" fill="var(--sun)" />
+										</g>
+									{:else}
+										<g text-anchor="middle">
+											<text x="240" y="184" font-size="122" font-weight="700">404</text>
+											<path d="M90 130H390V141H90Z" fill="var(--sky)" />
+											<path
+												class="glitch"
+												d="M138 130h26v11h-26zM187 130h18v11h-18zM275 130h18v11h-18zM318 130h26v11h-26z"
+												fill="var(--sun)"
+											/>
+											<text x="240" y="236">/motivation not found</text>
+										</g>
+									{/if}
+								{/if}
+							</g>
+						{:else if message}
 							<g class="terminal">
-								<text x="41" y="52" font-size="13" fill="var(--sun)">~/lab</text>
+								<text x="41" y="52" font-size="19" fill="var(--sun)">~/lab</text>
+								<g class="shortcut cursor-pointer" data-command="help">
+									<rect x="332" y="24" width="119" height="48" fill="transparent" />
+									<text x="350" y="52" font-size="20">help ↵</text>
+								</g>
 								{#each lines as line, i (i)}<text
 										x="41"
 										y={93 + i * 32}
@@ -432,12 +535,9 @@
 								/>
 							</g>
 						{:else}
-							<g class="landscape" class:night={isNight} class:winter={scene === 'snow'}>
+							<g class="landscape">
 								<rect width="480" height="312" fill="var(--sky)" />
-								{#if isNight}
-									<path class="meteor" d="M85 91l75 -44 -66 43Z" fill="#fff4d3" />
-									<path class="meteor second" d="M300 87l49 -33 -42 32Z" fill="#e7f4ff" />
-								{/if}
+
 								{#each Array.from({ length: 34 }) as _, i (i)}
 									<circle
 										cx={25 + ((i * 137) % 421)}
@@ -447,17 +547,13 @@
 										opacity={0.3 + (i % 4) * 0.15}
 									/>
 								{/each}
-								{#if isNight}
-									<circle cx="300" cy="87" r="39" fill="var(--sun)" />
-									<circle cx="316" cy="73" r="36" fill="var(--sky)" />
-								{:else}
-									<g class="sun" fill="var(--sun)">
-										{#each Array.from({ length: 16 }) as _, i (i)}
-											{@const half = Math.sqrt(56 ** 2 - (i * 7 - 52.5) ** 2)}
-											<rect x={300 - half} y={58 + i * 7} width={2 * half} height={7 - i * 0.28} />
-										{/each}
-									</g>
-								{/if}
+
+								<g class="sun" fill="var(--sun)">
+									{#each Array.from({ length: 16 }) as _, i (i)}
+										{@const half = Math.sqrt(56 ** 2 - (i * 7 - 52.5) ** 2)}
+										<rect x={300 - half} y={58 + i * 7} width={2 * half} height={7 - i * 0.28} />
+									{/each}
+								</g>
 								<path d={ridge(skyline)} fill="var(--far)" />
 								<path
 									d={ridge([
@@ -510,63 +606,14 @@
 										fill="var(--bank)"
 									/>
 								{/each}
-								{#if scene === 'snow'}
-									<g transform="translate(185 215)">
-										<path fill="#485465" d="M0 29V4L19 -12 42 4V29Z M29 -6V-22H36V1Z" />
-										<path fill="#fff" d="M-7 6L18 -17 48 6H39L18 -9 2 6Z" />
-										<path fill="#ffcb7a" d="M8 10h8v10H8zM24 10h8v10h-8Z" />
-										{#each [0, 1, 2] as n (n)}
-											<circle
-												class="smoke"
-												cx="33"
-												cy="-24"
-												r={3 + n}
-												fill="#fff"
-												style:animation-delay={-n + 's'}
-											/>
-										{/each}
-									</g>
-									{#each Array.from({ length: 56 }) as _, i (i)}
-										<rect
-											class="flake"
-											width={2 + (i % 3)}
-											height={2 + (i % 3)}
-											x={16 + ((i * 137) % 443)}
-											y={17 + ((i * 73) % 273)}
-											fill="#fff"
-											style:animation-duration={4 + (i % 5) + 's'}
-											style:animation-delay={-i * 0.83 + 's'}
-										/>
-									{/each}
-								{:else if scene === 'ufo'}
-									<g class="saucer">
-										<path fill="#8dffce" opacity=".18" d="M166 96H202L242 256H125Z" />
-										<path fill="#a2ffe0" d="M153 85V69h9V59h12v-6h20v6h12v10h9v16Z" />
-										<path fill="#6b7f9f" d="M131 87h11v-9h84v9h11v9h-15v7h-76v-7h-15Z" />
-										{#each [150, 172, 194, 216] as x (x)}
-											<rect {x} y="88" width="7" height="6" fill="#ceffe5" />
-										{/each}
-									</g>
-									<g class="cow">
-										<path
-											fill="#fbf1df"
-											d="M161 212h36v-9h16v17h-13v9h-4v7h-5v-7h-21v7h-5v-7h-4Z"
-										/>
-										<path
-											fill="#252237"
-											d="M164 212h10v9h-10ZM180 220h9v9h-9ZM206 207h3v3h-3ZM194 199h4v5h-4ZM212 199h4v5h-4Z"
-										/>
-										<path fill="#ffb9ad" d="M202 214h12v6h-12Z" />
-									</g>
-								{:else if !isNight}
-									<path
-										class="bird"
-										d="M104 65q8 0 11 6 2-6 10-6m9-9q5 0 7 4 2-4 7-4"
-										stroke="var(--line)"
-										stroke-width="2.5"
-										fill="none"
-									/>
-								{/if}
+
+								<path
+									class="bird"
+									d="M104 65q8 0 11 6 2-6 10-6m9-9q5 0 7 4 2-4 7-4"
+									stroke="var(--line)"
+									stroke-width="2.5"
+									fill="none"
+								/>
 							</g>
 						{/if}
 					</g>
@@ -743,86 +790,71 @@
 			opacity: 0;
 		}
 	}
-	.night {
-		--sky: #11182e;
-		--far: #303657;
-		--near: #212942;
-		--bank: #0a1020;
-		--sun: #ffebbd;
-		--fine: #465273;
-		--line: #fff;
+
+	.shortcut text {
+		fill: var(--line);
 	}
-	.winter {
-		--sky: #889eb7;
-		--far: #d0dcea;
-		--near: #bacbdb;
-		--bank: #eef5fb;
-		--sun: #fff4df;
-		--line: #fff;
+	.shortcut:hover text {
+		fill: var(--sun);
 	}
-	.meteor {
-		animation: meteor 4.6s linear infinite;
+	.command-row rect {
+		fill: var(--metal);
 	}
-	.second {
-		animation-delay: -2.3s;
+	.command-row:hover rect {
+		fill: var(--far);
 	}
-	@keyframes meteor {
-		0% {
-			transform: translate(85px, -48px);
-			opacity: 0;
-		}
-		7% {
-			opacity: 1;
-		}
-		17%,
-		100% {
-			transform: translate(-42px, 26px);
-			opacity: 0;
-		}
+	.reveal {
+		animation: reveal 0.38s ease-out backwards;
 	}
-	.flake {
-		animation: fall 6s linear infinite;
-	}
-	@keyframes fall {
+	@keyframes reveal {
 		from {
-			transform: translate(-17px, -280px);
-		}
-		to {
-			transform: translate(23px, 280px);
-		}
-	}
-	.smoke {
-		animation: smoke 3s ease-out infinite;
-	}
-	@keyframes smoke {
-		to {
-			transform: translate(18px, -42px);
 			opacity: 0;
+			transform: translateY(7px);
 		}
 	}
-	.saucer {
-		animation: float 3s ease-in-out infinite alternate;
+	.glitch {
+		animation: glitch 3.4s steps(1) infinite;
 	}
-	@keyframes float {
-		to {
-			transform: translate(3px, -9px);
-		}
-	}
-	.cow {
-		transform-origin: 185px 218px;
-		animation: lift 5.5s ease-in-out infinite alternate;
-	}
-	@keyframes lift {
+	@keyframes glitch {
 		0%,
-		12% {
-			transform: translateY(11px);
+		7%,
+		61%,
+		66% {
+			transform: translateX(0);
 		}
-		88%,
+		3%,
+		63% {
+			transform: translateX(-7px);
+		}
+		5%,
+		65% {
+			transform: translateX(6px);
+		}
+	}
+	.progress {
+		transform-origin: 55px 0;
+		animation: build 0.85s ease-in-out both;
+	}
+	@keyframes build {
+		0% {
+			transform: scaleX(0.02);
+		}
+		65% {
+			transform: scaleX(0.78);
+		}
+		90% {
+			opacity: 1;
+			transform: scaleX(1);
+		}
 		100% {
-			transform: translateY(-96px) rotate(-17deg) scale(0.62);
+			opacity: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.progress {
+			display: none;
+		}
+		.terminal *,
 		.landscape *,
 		.water,
 		.bird,
