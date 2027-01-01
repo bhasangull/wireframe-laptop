@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keys, linesFor, project, shell } from '../src/components/lab/laptop.ts';
+import { keys, keyTravel, linesFor, project, shell } from '../src/components/lab/laptop.ts';
 test('78 individual keys fit inside the keyboard tray', () => {
 	assert.equal(new Set(keys.map((k) => k.code)).size, 78);
 	for (const [i, k] of keys.entries()) {
@@ -33,4 +33,20 @@ test('display wraps and keeps the last six lines', () => {
 	assert.deepEqual(linesFor('ğ'.repeat(26) + 'ü'), ['ğ'.repeat(26), 'ü']);
 	assert.deepEqual(linesFor('0\n1\n2\n3\n4\n5\n6'), ['1', '2', '3', '4', '5', '6']);
 	assert.deepEqual(linesFor(''), ['']);
+});
+
+test('keys bottom out quickly and settle after a small rebound across refresh rates', () => {
+	for (const hz of [30, 60, 90, 120, 144]) {
+		let state = { depth: 0, velocity: 0 };
+		const dt = 1000 / hz;
+		for (let t = 0; t < 80; t += dt) state = keyTravel(state.depth, state.velocity, 0.96, dt);
+		assert.ok(state.depth > 0.93 && state.depth <= 1);
+		let minimum = state.depth;
+		for (let t = 0; t < 350; t += dt) {
+			state = keyTravel(state.depth, state.velocity, 0, dt);
+			minimum = Math.min(minimum, state.depth);
+		}
+		assert.ok(minimum < 0 && minimum > -0.05);
+		assert.deepEqual(state, { depth: 0, velocity: 0 });
+	}
 });

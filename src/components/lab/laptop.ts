@@ -127,3 +127,21 @@ export function linesFor(text: string) {
 	}
 	return lines.slice(-6);
 }
+
+// Solve a damped spring over one frame, with a firmer downstroke than release.
+export function keyTravel(depth: number, velocity: number, target: number, dt: number) {
+	const isContact = target > 0.8;
+	const damping = isContact ? 0.078 : 0.026;
+	const frequency = isContact ? 0.042 : 0.024;
+	const offset = depth - target;
+	const decay = Math.exp(-damping * dt);
+	const sine = Math.sin(frequency * dt) / frequency;
+	const cosine = Math.cos(frequency * dt);
+	const next = target + decay * (offset * cosine + (velocity + damping * offset) * sine);
+	const speed =
+		decay *
+		(velocity * cosine - (damping * velocity + (damping ** 2 + frequency ** 2) * offset) * sine);
+	return Math.abs(next - target) < 0.002 && Math.abs(speed) < 0.0001
+		? { depth: target, velocity: 0 }
+		: { depth: next, velocity: speed };
+}

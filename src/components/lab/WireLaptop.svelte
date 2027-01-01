@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { prefersReducedMotion, Spring } from 'svelte/motion';
 	import { iconSound } from './icon-sound';
-	import { keys, linesFor, matrix, project, shell } from './laptop';
+	import { keys, keyTravel, linesFor, matrix, project, shell } from './laptop';
 	let {
 		locale,
 		autoplay = false,
@@ -55,8 +55,9 @@
 		| undefined;
 	let hover = -1;
 	const held: string[] = [];
-	const pulses = keys.map(() => ({ depth: 0, until: 0 }));
-	const rings: { x: number; y: number; at: number }[] = [];
+	const lift = 6.8;
+	let pressed: { id: number; index: number } | undefined;
+	const pulses = keys.map(() => ({ depth: 0, velocity: 0, until: 0, echo: -Infinity }));
 	let nodes: SVGGElement[] = [];
 	let frame = 0,
 		previous = 0;
@@ -73,20 +74,29 @@
 		const key = keys[index];
 		if (!key) return;
 		const now = performance.now();
-		pulses[index].until = now + 102;
+		pulses[index].until = now + 82;
 		if (hasRipple && !prefersReducedMotion.current) {
-			rings.push({ x: key.x + key.w / 2, y: key.y, at: now });
-			if (rings.length > 5) rings.shift();
+			for (const [i, other] of keys.entries()) {
+				if (i === index) continue;
+				const distance = Math.hypot(other.x + other.w / 2 - key.x - key.w / 2, other.y - key.y);
+				if (distance < 60) pulses[i].echo = now + distance * 1.25;
+			}
 		}
 		wake();
 	}
 	function draw(now: number) {
 		frame = 0;
-		const dt = Math.min(40, now - previous);
+		const dt = now - previous > 50 ? 1000 / 60 : now - previous;
 		previous = now;
 		const reduced = prefersReducedMotion.current;
 		const isIdle =
-			!reduced && !message && !drag && hover < 0 && held.length === 0 && angle.target > 60;
+			!reduced &&
+			!message &&
+			!pressed &&
+			!drag &&
+			hover < 0 &&
+			held.length === 0 &&
+			angle.target > 60;
 		if (isIdle && now > nextIdle && now > lastAction + 4500) {
 			const code = demo[sequence++ % demo.length];
 			strike(
@@ -95,34 +105,24 @@
 			);
 			nextIdle = now + (code === 'Enter' ? 1400 : 180 + Math.sin(sequence * 3.7) * 42);
 		}
-		while (rings.length > 0 && now - rings[0].at > 970) rings.shift();
 		let isMoving = false;
 		for (const [i, k] of keys.entries()) {
 			const state = pulses[i];
-			const x = k.x + k.w / 2;
-			let target = held.includes(k.code) || state.until > now ? 1 : 0;
-			if (hover >= 0) {
-				const hot = keys[hover];
-				target = Math.max(target, 0.64 - Math.hypot(x - hot.x - hot.w / 2, k.y - hot.y) / 70);
-			}
-			for (const ring of rings) {
-				const radius = (now - ring.at) * 0.49;
-				const distance = Math.hypot(x - ring.x, k.y - ring.y);
-				const intensity = Math.max(0, 1 - Math.abs(distance - radius) / 52);
-				target = Math.max(target, intensity * 0.81 * Math.exp(-distance / 258));
-			}
-			const depth =
-				state.depth +
-				(target - state.depth) *
-					(reduced ? 1 : 1 - Math.exp(-dt / (target > state.depth ? 24 : 70)));
-			const next = Math.abs(target - depth) < 0.004 ? target : depth;
-			if (next !== state.depth) {
-				nodes[i].style.setProperty('--press', next.toFixed(3));
-				state.depth = next;
-			}
-			if (next !== target || state.until > now) isMoving = true;
+			const age = now - state.echo;
+			const echo = !reduced && age > 0 && age < 100 ? 0.14 * Math.sin((Math.PI * age) / 100) : 0;
+			const isActive = held.includes(k.code) || pressed?.index === i || state.until > now;
+			const target = isActive ? 0.96 : Math.max(echo, hover === i ? 0.13 : 0);
+			if (state.until > now || age < 100) isMoving = true;
+			if (state.depth === target && state.velocity === 0) continue;
+			const next = reduced
+				? { depth: target, velocity: 0 }
+				: keyTravel(state.depth, state.velocity, target, dt);
+			nodes[i].style.setProperty('--press', next.depth.toFixed(3));
+			state.depth = next.depth;
+			state.velocity = next.velocity;
+			if (next.depth !== target || next.velocity !== 0) isMoving = true;
 		}
-		if (isMoving || rings.length > 0) wake();
+		if (isMoving) wake();
 		else if (isIdle) {
 			clearTimeout(timer);
 			timer = setTimeout(wake, Math.max(25, Math.max(nextIdle, lastAction + 4500) - now + 5));
@@ -205,6 +205,8 @@
 		lastAction = performance.now();
 		const index = targetIndex(e);
 		if (index >= 0) {
+			pressed = { id: e.pointerId, index };
+			stage.setPointerCapture(e.pointerId);
 			type(keys[index].code);
 			return;
 		}
@@ -222,6 +224,7 @@
 		};
 	}
 	function move(e: PointerEvent) {
+		if (pressed?.id === e.pointerId) return;
 		if (drag && drag.id === e.pointerId) {
 			const delta = drag.lid ? drag.y - e.clientY : e.clientX - drag.x;
 			if (!drag.moved && Math.abs(delta) < 4) return;
@@ -238,6 +241,12 @@
 		}
 	}
 	function end(e: PointerEvent) {
+		if (pressed?.id === e.pointerId) {
+			pressed = undefined;
+			hover = -1;
+			wake();
+			return;
+		}
 		if (!drag || drag.id !== e.pointerId) return;
 		if (e.type === 'pointerup') {
 			if (!drag.moved && drag.lid) toggle();
@@ -249,12 +258,13 @@
 	}
 	function clear() {
 		held.length = 0;
+		pressed = undefined;
 		drag = undefined;
 		hover = -1;
 		wake();
 	}
 	onMount(() => {
-		nodes = [...stage.querySelectorAll<SVGGElement>('[data-cap]')];
+		nodes = [...stage.querySelectorAll<SVGGElement>('[data-key]')];
 		const observer = new IntersectionObserver(([entry]) => {
 			isVisible = entry.isIntersecting;
 			if (isVisible) wake();
@@ -339,13 +349,16 @@
 					class="edge"
 				/>{/each}
 			{#each keys as key, i (key.code)}
-				<g transform={'translate(' + key.x + ' ' + key.y + ')'} data-key={i} class="cursor-pointer">
+				<g
+					transform={'translate(' + key.x + ' ' + key.y + ')'}
+					data-key={i}
+					class="cursor-pointer"
+					style:--dx={-geom.down[0] * lift + 'px'}
+					style:--dy={-geom.down[1] * lift + 'px'}
+				>
 					<rect width={key.w} height={key.h} rx="4" class="side" />
-					<g
-						data-cap=""
-						style:--dx={-geom.down[0] * 4 + 'px'}
-						style:--dy={-geom.down[1] * 4 + 'px'}
-					>
+					<rect width={key.w} height={key.h} rx="4" class="wall" />
+					<g data-cap="">
 						<rect width={key.w} height={key.h} rx="4" class="top" />
 						{#if !autoplay}
 							<text
@@ -360,8 +373,8 @@
 						{#if key.code === 'KeyF' || key.code === 'KeyJ'}<path d="M9 21h7" class="detail" />{/if}
 					</g>
 					<rect
-						x={-1.65 - geom.down[0] * 4}
-						y={-2 - geom.down[1] * 4}
+						x={-1.65 - geom.down[0] * lift}
+						y={-2 - geom.down[1] * lift}
 						width={key.w + 3.3}
 						height={key.h + 4}
 						fill="transparent"
@@ -586,6 +599,15 @@
 	[data-lid] {
 		touch-action: none;
 	}
+	.wall {
+		fill: color-mix(in srgb, var(--fg) 16%, var(--bg));
+		stroke: none;
+		transform: translate(
+			calc(var(--dx) * (1 - var(--press, 0)) * 0.5),
+			calc(var(--dy) * (1 - var(--press, 0)) * 0.5)
+		);
+		pointer-events: none;
+	}
 	[data-cap] {
 		transform: translate(
 			calc(var(--dx) * (1 - var(--press, 0))),
@@ -594,7 +616,11 @@
 		pointer-events: none;
 	}
 	.top {
-		fill: color-mix(in srgb, var(--sun) calc(var(--press, 0) * 55%), var(--bg));
+		fill: color-mix(
+			in srgb,
+			var(--sun) clamp(0%, calc((var(--press, 0) - 0.14) * 18%), 15%),
+			var(--bg)
+		);
 		stroke-width: 0.95;
 	}
 	.preview .top {

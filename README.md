@@ -1,6 +1,6 @@
 # Wireframe Laptop
 
-A folding SVG laptop built with Svelte. Each key moves independently. A press sends a wave across the keyboard, and typing replaces the animated sunset with a small text display.
+A folding SVG laptop built with Svelte. Each key moves independently. A held key stays down while its neighbors move slightly, and typing replaces the animated sunset with a small text display.
 
 ## Controls
 
